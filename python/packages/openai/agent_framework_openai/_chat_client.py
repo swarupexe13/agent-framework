@@ -855,17 +855,28 @@ class RawOpenAIChatClient(
         self._client_closed = False
         self.model: str = settings.get("model") or ""
 
-        # Store configuration for serialization
-        self.org_id = settings.get("org_id")
-        self.base_url = settings.get("base_url")
-        self.azure_endpoint = settings.get("endpoint")
-        self.api_version = settings.get("api_version")
-        if default_headers:
-            self.default_headers: dict[str, Any] | None = {
-                k: v for k, v in default_headers.items() if k != USER_AGENT_KEY
-            }
-        else:
+        # Store configuration for serialization. When an SDK client is injected,
+        # wrapper-level settings such as base_url, default_headers, org_id,
+        # azure_endpoint, and api_version are ignored at runtime (the injected
+        # client already owns its configuration). Do not persist them so they
+        # are not re-applied on serialization round-trip.
+        if async_client is not None:
+            self.org_id = None
+            self.base_url = None
+            self.azure_endpoint = None
+            self.api_version = None
             self.default_headers = None
+        else:
+            self.org_id = settings.get("org_id")
+            self.base_url = settings.get("base_url")
+            self.azure_endpoint = settings.get("endpoint")
+            self.api_version = settings.get("api_version")
+            if default_headers:
+                self.default_headers: dict[str, Any] | None = {
+                    k: v for k, v in default_headers.items() if k != USER_AGENT_KEY
+                }
+            else:
+                self.default_headers = None
         self.instruction_role = instruction_role
         if use_azure_client:
             self.OTEL_PROVIDER_NAME = "azure.ai.openai"  # type: ignore[misc]
